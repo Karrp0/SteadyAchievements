@@ -48,7 +48,7 @@ A plugin for [ArchiSteamFarm](https://github.com/JustArchiNET/ArchiSteamFarm) (A
 
 ## Requirements
 
-- ASF **6.3.x** (tested with 6.3.11.7).
+- ASF **7.0.x** on .NET 11 (tested with 7.0.0.11). For ASF 6.3.x use [v0.2.0](../../releases/tag/v0.2.0).
 - Works on **every ASF build**: `generic`, `linux-x64`, `win-x64` and the others. The OS-specific builds are trimmed: the .NET parts ASF itself does not use are removed. The plugin is tested against them (see [tools/TrimCheck](tools/TrimCheck)). The only difference is that trimmed builds have no time zone database, so the `TimeZone` setting is unavailable and the server time is used.
 
 ## Installation
@@ -155,7 +155,7 @@ dotnet test SteadyAchievements.Tests -c Release
 dotnet build SteadyAchievements -c Release
 ```
 
-The output goes to `SteadyAchievements/bin/Release/net10.0/` and contains `SteadyAchievements.dll`, `SteadyAchievements.deps.json` and `www/`. Each version's zip and its `SHA512SUMS` are on the [Releases](../../releases) page.
+The output goes to `SteadyAchievements/bin/Release/net11.0/` and contains `SteadyAchievements.dll`, `SteadyAchievements.deps.json` and `www/`. Each version's zip and its `SHA512SUMS` are on the [Releases](../../releases) page.
 
 If something misbehaves on a trimmed ASF build, start ASF with the environment variable `STEADY_SELFTEST=1`; the log line `[Steady self-test] done: N/N passed` exercises every part of the plugin. Details: [tools/TrimCheck](tools/TrimCheck).
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using ArchiSteamFarm.Core;
 using ArchiSteamFarm.Plugins.Interfaces;
@@ -15,7 +16,7 @@ namespace SteadyAchievements;
 
 #pragma warning disable CA1812 // ASF creates this class at runtime
 [UsedImplicitly]
-internal sealed class SteadyAchievementsPlugin : IBot, IBotConnection, IBotSteamClient, IBotCommand2, IWebInterface {
+internal sealed class SteadyAchievementsPlugin : IBot, IBotConnection, IBotSteamClient, IBotCommand, IWebInterface {
 	private static readonly ConcurrentDictionary<string, BotWorker> Workers = new(StringComparer.Ordinal);
 
 	// The official linux/windows builds are trimmed single-file apps; the "generic" build runs through the dotnet host
@@ -27,7 +28,7 @@ internal sealed class SteadyAchievementsPlugin : IBot, IBotConnection, IBotSteam
 	public string PhysicalPath => "www";
 	public string WebPath => "/steady";
 
-	public Task OnLoaded() {
+	public Task OnLoaded(CancellationToken cancellationToken = default) {
 		ASF.ArchiLogger.LogGenericInfo($"{Name} {Version} loaded. Panel: /steady/");
 
 		if (TrimmedRuntime) {
@@ -51,9 +52,9 @@ internal sealed class SteadyAchievementsPlugin : IBot, IBotConnection, IBotSteam
 
 	internal static IEnumerable<string> WorkerNames => Workers.Keys;
 
-	public Task OnBotInit(Bot bot) => Task.CompletedTask;
+	public Task OnBotInit(Bot bot, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-	public Task OnBotDestroy(Bot bot) {
+	public Task OnBotDestroy(Bot bot, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(bot);
 
 		if (Workers.TryRemove(bot.BotName, out BotWorker? worker)) {
@@ -63,7 +64,7 @@ internal sealed class SteadyAchievementsPlugin : IBot, IBotConnection, IBotSteam
 		return Task.CompletedTask;
 	}
 
-	public async Task<IReadOnlyCollection<ClientMsgHandler>?> OnBotSteamHandlersInit(Bot bot) {
+	public async Task<IReadOnlyCollection<ClientMsgHandler>?> OnBotSteamHandlersInit(Bot bot, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(bot);
 
 		StatsClient client = new();
@@ -79,9 +80,9 @@ internal sealed class SteadyAchievementsPlugin : IBot, IBotConnection, IBotSteam
 		return [client];
 	}
 
-	public Task OnBotSteamCallbacksInit(Bot bot, CallbackManager callbackManager) => Task.CompletedTask;
+	public Task OnBotSteamCallbacksInit(Bot bot, CallbackManager callbackManager, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-	public Task OnBotLoggedOn(Bot bot) {
+	public Task OnBotLoggedOn(Bot bot, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(bot);
 
 		GetWorker(bot)?.OnLoggedOn();
@@ -89,8 +90,8 @@ internal sealed class SteadyAchievementsPlugin : IBot, IBotConnection, IBotSteam
 		return Task.CompletedTask;
 	}
 
-	public Task OnBotDisconnected(Bot bot, EResult reason) => Task.CompletedTask;
+	public Task OnBotDisconnected(Bot bot, EResult reason, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-	public Task<string?> OnBotCommand(Bot bot, EAccess access, string message, string[] args, ulong steamID = 0) => Commands.Handle(bot, access, args, steamID);
+	public Task<string?> OnBotCommand(Bot bot, EBotUserAccess access, string message, string[] args, ulong steamID = 0, CancellationToken cancellationToken = default) => Commands.Handle(bot, access, args, steamID);
 }
 #pragma warning restore CA1812

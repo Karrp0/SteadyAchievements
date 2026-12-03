@@ -15,7 +15,7 @@ namespace SteadyAchievements;
 internal static class Commands {
 	private static readonly HashSet<string> Prefixes = new(["STEADY", "SA"], StringComparer.OrdinalIgnoreCase);
 
-	internal static async Task<string?> Handle(Bot bot, EAccess access, string[] args, ulong steamID) {
+	internal static async Task<string?> Handle(Bot bot, EBotUserAccess access, string[] args, ulong steamID) {
 		ArgumentNullException.ThrowIfNull(bot);
 		ArgumentNullException.ThrowIfNull(args);
 
@@ -23,7 +23,7 @@ internal static class Commands {
 			return null;
 		}
 
-		if (access < EAccess.Master) {
+		if (access < EBotUserAccess.Master) {
 			return null;
 		}
 
@@ -62,12 +62,12 @@ internal static class Commands {
 		HashSet<Bot>? bots = Bot.GetBots(string.Join(',', rest));
 
 		if ((bots == null) || (bots.Count == 0)) {
-			return access >= EAccess.Owner ? AsfCommands.FormatStaticResponse($"? {string.Join(',', rest)}") : null;
+			return access >= EBotUserAccess.Owner ? AsfCommands.FormatStaticResponse($"? {string.Join(',', rest)}") : null;
 		}
 
 		IList<string?> responses = await Utilities.InParallel(
 			bots.OrderBy(static b => b.BotName, StringComparer.OrdinalIgnoreCase).Select(
-				async target => AsfCommands.GetProxyAccess(target, access, steamID) >= EAccess.Master ? target.Commands.FormatBotResponse(await Run(target, sub, flag, appId).ConfigureAwait(false)) : null
+				async target => AsfCommands.GetProxyAccess(target, access, steamID) >= EBotUserAccess.Master ? target.Commands.FormatBotResponse(await Run(target, sub, flag, appId).ConfigureAwait(false)) : null
 			)
 		).ConfigureAwait(false);
 

@@ -42,7 +42,7 @@
 
 ## Gereksinimler
 
-- ASF **6.3.x** (6.3.11.7 ile test edildi).
+- .NET 11 üzerinde ASF **7.0.x** (7.0.0.11 ile test edildi). ASF 6.3.x için [v0.2.0](../../releases/tag/v0.2.0) kullan.
 - ASF'nin **bütün sürümlerinde** çalışır: `generic`, `linux-x64`, `win-x64` vb. İşletim sistemine özel sürümler "kırpılmıştır" (trimmed), yani .NET'in ASF'nin kullanmadığı parçaları çıkarılmıştır. Eklenti bu sürümlere karşı test edilir (bkz. [tools/TrimCheck](tools/TrimCheck)). Tek fark şu: kırpılmış sürümlerde saat dilimi veritabanı yoktur, bu yüzden `TimeZone` ayarı kullanılamaz ve sunucunun saati geçerli olur.
 
 ## Kurulum
@@ -149,7 +149,7 @@ dotnet test SteadyAchievements.Tests -c Release
 dotnet build SteadyAchievements -c Release
 ```
 
-Çıktı `SteadyAchievements/bin/Release/net10.0/` klasöründe: `SteadyAchievements.dll`, `SteadyAchievements.deps.json` ve `www/`. Her sürümün zip dosyası ve `SHA512SUMS` özeti [Releases](../../releases) sayfasında.
+Çıktı `SteadyAchievements/bin/Release/net11.0/` klasöründe: `SteadyAchievements.dll`, `SteadyAchievements.deps.json` ve `www/`. Her sürümün zip dosyası ve `SHA512SUMS` özeti [Releases](../../releases) sayfasında.
 
 Kırpılmış bir ASF sürümünde sorun olursa ASF'yi `STEADY_SELFTEST=1` ortam değişkeniyle başlat; kayıtta `[Steady self-test] done: N/N passed` satırı eklentinin bütün parçalarını dener. Ayrıntılar: [tools/TrimCheck](tools/TrimCheck).
 
