@@ -83,6 +83,10 @@ public sealed class HistoryDto {
 public sealed class EligibilityDto {
 	public uint AppId { get; init; }
 	public bool Eligible { get; init; }
+
+	// Eligible, but its plan has nothing left to unlock (only known for games that have a plan)
+	public bool Finished { get; init; }
+
 	public string Status { get; init; } = "";
 
 	// Machine-readable reason (a Verdict name or "Playtime") so the panel can translate it

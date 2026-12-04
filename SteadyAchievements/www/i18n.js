@@ -631,17 +631,17 @@ window.I18N = {
 
 // Achievement labels on the hour boosting page and in the game picker
 (() => {
-	const keys = ["elig.ok", "elig.no", "elig.checking"];
+	const keys = ["elig.ok", "elig.no", "elig.checking", "elig.done"];
 	const texts = {
-		"tr-TR": ["Başarım açılır", "Başarım açılmaz: {0}", "kontrol ediliyor…"],
-		"en-US": ["Achievements: yes", "No achievements: {0}", "checking…"],
-		"de-DE": ["Erfolge: ja", "Keine Erfolge: {0}", "wird geprüft…"],
-		"es-ES": ["Logros: sí", "Sin logros: {0}", "comprobando…"],
-		"fr-FR": ["Succès : oui", "Pas de succès : {0}", "vérification…"],
-		"pl-PL": ["Osiągnięcia: tak", "Bez osiągnięć: {0}", "sprawdzanie…"],
-		"pt-BR": ["Conquistas: sim", "Sem conquistas: {0}", "verificando…"],
-		"ru-RU": ["Достижения: да", "Без достижений: {0}", "проверка…"],
-		"zh-CN": ["成就：可以", "无成就：{0}", "检查中…"]
+		"tr-TR": ["Başarım açılır", "Başarım açılmaz: {0}", "kontrol ediliyor…", "✓ Tüm başarımlar açıldı"],
+		"en-US": ["Achievements: yes", "No achievements: {0}", "checking…", "✓ All achievements unlocked"],
+		"de-DE": ["Erfolge: ja", "Keine Erfolge: {0}", "wird geprüft…", "✓ Alle Erfolge freigeschaltet"],
+		"es-ES": ["Logros: sí", "Sin logros: {0}", "comprobando…", "✓ Todos los logros desbloqueados"],
+		"fr-FR": ["Succès : oui", "Pas de succès : {0}", "vérification…", "✓ Tous les succès débloqués"],
+		"pl-PL": ["Osiągnięcia: tak", "Bez osiągnięć: {0}", "sprawdzanie…", "✓ Wszystkie osiągnięcia odblokowane"],
+		"pt-BR": ["Conquistas: sim", "Sem conquistas: {0}", "verificando…", "✓ Todas as conquistas desbloqueadas"],
+		"ru-RU": ["Достижения: да", "Без достижений: {0}", "проверка…", "✓ Все достижения открыты"],
+		"zh-CN": ["成就：可以", "无成就：{0}", "检查中…", "✓ 已解锁全部成就"]
 	};
 
 	for (const [locale, list] of Object.entries(texts)) {

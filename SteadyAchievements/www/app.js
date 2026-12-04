@@ -730,7 +730,8 @@
 		const e = elig.get(appId);
 		if (!e) return ["muted", t("elig.checking")];
 		if (e.failed) return ["muted", ""];
-		return e.Eligible ? ["text-ok", t("elig.ok")] : ["text-error", t("elig.no", whyText(e))];
+		if (!e.Eligible) return ["text-error", t("elig.no", whyText(e))];
+		return e.Finished ? ["text-theme", t("elig.done")] : ["text-ok", t("elig.ok")];
 	}
 
 	function eligLabel(appId) {

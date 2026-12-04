@@ -772,7 +772,8 @@ internal sealed class BotWorker : IDisposable {
 
 			foreach (uint appId in appIds) {
 				(bool ok, string reason, string code, double value) = await Check(appId, facts.GetValueOrDefault(appId), false, appIds).ConfigureAwait(false);
-				result.Add(new EligibilityDto { AppId = appId, Eligible = ok, Status = reason, Reason = code, ReasonValue = value });
+				bool finished = ok && State.Plans.TryGetValue(appId, out GamePlan? plan) && plan.IsCompleted;
+				result.Add(new EligibilityDto { AppId = appId, Eligible = ok, Finished = finished, Status = reason, Reason = code, ReasonValue = value });
 			}
 
 			return result;
