@@ -67,6 +67,33 @@ public sealed class SteadyController : ArchiController {
 		return games == null ? StatusCode((int) HttpStatusCode.ServiceUnavailable, new GenericResponse(false, "Steam")) : Ok(new GenericResponse<IReadOnlyList<LibraryGameDto>>(games));
 	}
 
+	// ids: comma separated AppIDs, at most BotWorker.MaxEligibilityIds
+	[HttpGet("{botName:required}/Eligibility")]
+	[ProducesResponseType<GenericResponse<IReadOnlyList<EligibilityDto>>>((int) HttpStatusCode.OK)]
+	public async Task<ActionResult<GenericResponse>> CheckEligibility(string botName, [FromQuery] string? ids) {
+		BotWorker? worker = SteadyAchievementsPlugin.GetWorker(botName);
+
+		if (worker == null) {
+			return NotFoundBot(botName);
+		}
+
+		List<uint> appIds = [];
+
+		foreach (string part in (ids ?? "").Split(',')) {
+			if (uint.TryParse(part.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out uint appId) && (appId != 0) && !appIds.Contains(appId)) {
+				appIds.Add(appId);
+			}
+		}
+
+		if ((appIds.Count == 0) || (appIds.Count > BotWorker.MaxEligibilityIds)) {
+			return StatusCode((int) HttpStatusCode.BadRequest, new GenericResponse(false, $"1-{BotWorker.MaxEligibilityIds} AppIDs"));
+		}
+
+		List<EligibilityDto>? result = await worker.CheckApps(appIds).ConfigureAwait(false);
+
+		return result == null ? StatusCode((int) HttpStatusCode.ServiceUnavailable, new GenericResponse(false, Texts.Get(worker.Language, "cmd.notConnected"))) : Ok(new GenericResponse<IReadOnlyList<EligibilityDto>>(result));
+	}
+
 	[HttpGet("{botName:required}/Games/{appId:required}")]
 	[ProducesResponseType<GenericResponse<GameDetailDto>>((int) HttpStatusCode.OK)]
 	public async Task<ActionResult<GenericResponse>> Game(string botName, uint appId) {

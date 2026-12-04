@@ -231,14 +231,16 @@ internal sealed class BotWorker : IDisposable {
 
 	// ---------------------------------------------------------------- checks
 
-	private async Task<(bool Ok, string Reason, string Code, double Value)> Check(uint appId, AppFacts? facts, bool ignorePlaytime) {
+	// idleGames: the idle list to judge OnlyListed by; ASF's saved one unless the panel asks about an unsaved list
+	private async Task<(bool Ok, string Reason, string Code, double Value)> Check(uint appId, AppFacts? facts, bool ignorePlaytime, IReadOnlyCollection<uint>? idleGames = null) {
 		IReadOnlySet<uint> asfBlacklist = (IReadOnlySet<uint>?) ASF.GlobalConfig?.Blacklist ?? new HashSet<uint>();
-		Verdict verdict = Eligibility.Evaluate(appId, facts, Settings, asfBlacklist, [], Bot.BotConfig.GamesPlayedWhileIdle);
+		IReadOnlyCollection<uint> idle = idleGames ?? Bot.BotConfig.GamesPlayedWhileIdle;
+		Verdict verdict = Eligibility.Evaluate(appId, facts, Settings, asfBlacklist, [], idle);
 
 		if ((verdict == Verdict.Ok) && Settings.ProtectDlc && (facts != null) && (facts.Dlcs.Length > 0) && !Settings.Allowlist.Contains(appId)) {
 			await AppInfo.Get(Bot, facts.Dlcs).ConfigureAwait(false);
 			List<uint> missing = Eligibility.MissingAchievementDlcs(facts, AppInfo.Peek, GetOwnedApps());
-			verdict = Eligibility.Evaluate(appId, facts, Settings, asfBlacklist, missing, Bot.BotConfig.GamesPlayedWhileIdle);
+			verdict = Eligibility.Evaluate(appId, facts, Settings, asfBlacklist, missing, idle);
 		}
 
 		if (verdict != Verdict.Ok) {
@@ -740,6 +742,40 @@ internal sealed class BotWorker : IDisposable {
 					Capsule = AppInfo.Peek(g.AppId) is { CapsuleImage.Length: > 0 } facts ? AppFacts.ImageUrl(g.AppId, facts.CapsuleImage, "") : ""
 				}
 			).ToList();
+		} finally {
+			Gate.Release();
+		}
+	}
+
+	internal const int MaxEligibilityIds = 100;
+
+	// Whether each app would get achievements if ASF played it now, as the tick would judge it. The apps asked about
+	// count as the idle list, so a game being added on the idle page or in the picker is not reported as "not listed".
+	// Null when Steam cannot be asked.
+	internal async Task<List<EligibilityDto>?> CheckApps(IReadOnlyList<uint> appIds) {
+		ArgumentNullException.ThrowIfNull(appIds);
+
+		await Gate.WaitAsync().ConfigureAwait(false);
+
+		try {
+			if (!Bot.IsConnectedAndLoggedOn) {
+				return null;
+			}
+
+			if (Owned.Count == 0) {
+				OwnedFetchedUtc = DateTime.MinValue;
+				await RefreshOwned(DateTime.UtcNow).ConfigureAwait(false);
+			}
+
+			Dictionary<uint, AppFacts> facts = await AppInfo.Get(Bot, appIds).ConfigureAwait(false);
+			List<EligibilityDto> result = [];
+
+			foreach (uint appId in appIds) {
+				(bool ok, string reason, string code, double value) = await Check(appId, facts.GetValueOrDefault(appId), false, appIds).ConfigureAwait(false);
+				result.Add(new EligibilityDto { AppId = appId, Eligible = ok, Status = reason, Reason = code, ReasonValue = value });
+			}
+
+			return result;
 		} finally {
 			Gate.Release();
 		}

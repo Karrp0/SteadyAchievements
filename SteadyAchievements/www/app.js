@@ -106,6 +106,9 @@
 		return img;
 	}
 
+	// Why the plugin skips a game, in the panel's language when it knows the reason code
+	const whyText = p => p.Reason && I18N["en-US"][`why.${p.Reason}`] ? t(`why.${p.Reason}`, new Intl.NumberFormat(state.locale).format(p.ReasonValue)) : p.Status;
+
 	const capsule = (appId, url, name) => steamImage("thumb", [url, `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/capsule_231x87.jpg`], name);
 
 	function message(el, text, isError = false) {
@@ -333,7 +336,7 @@
 		playing.replaceChildren();
 		if (!s.Playing.length) playing.append(h("p", { class: "empty" }, t("status.noPlaying")));
 		for (const p of s.Playing) {
-			const reason = p.Reason && I18N["en-US"][`why.${p.Reason}`] ? t(`why.${p.Reason}`, new Intl.NumberFormat(state.locale).format(p.ReasonValue)) : p.Status;
+			const reason = whyText(p);
 			const [cls, text] = !p.Eligible ? ["text-error", reason]
 				: p.Finished ? ["muted", t("play.finished")]
 				: p.InSlot ? ["text-ok", t("play.slot")]
@@ -675,12 +678,14 @@
 				return h("label", { class: "picker__item" },
 					box,
 					capsule(g.AppId, g.Capsule, g.Name),
-					h("div", { class: "row__main" }, h("div", { class: "row__name" }, g.Name), h("div", { class: "muted small" }, `AppID ${g.AppId} · ${t("picker.played", hours(g.PlaytimeMinutes))}`))
+					h("div", { class: "row__main" }, h("div", { class: "row__name" }, g.Name), h("div", { class: "muted small" }, `AppID ${g.AppId} · ${t("picker.played", hours(g.PlaytimeMinutes))}`)),
+					eligLabel(g.AppId)
 				);
 			}));
 
 			if (!matches.length && games.length) list.replaceChildren(h("p", { class: "empty" }, t("picker.none")));
 			count();
+			checkEligibility(matches.map(g => g.AppId));
 		};
 
 		search.oninput = render;
@@ -717,14 +722,60 @@
 
 	// ------------------------------------------------------------ idle games (ASF's GamesPlayedWhileIdle)
 
+	// Whether the plugin would unlock achievements in a game ASF plays: asked of the plugin in batches, kept for the visit
+	const elig = new Map();
+	const eligPending = new Set();
+
+	function eligInfo(appId) {
+		const e = elig.get(appId);
+		if (!e) return ["muted", t("elig.checking")];
+		if (e.failed) return ["muted", ""];
+		return e.Eligible ? ["text-ok", t("elig.ok")] : ["text-error", t("elig.no", whyText(e))];
+	}
+
+	function eligLabel(appId) {
+		const [cls, text] = eligInfo(appId);
+		return h("div", { class: `row__side elig ${cls}`, "data-elig": String(appId) }, text);
+	}
+
+	function updateEligLabels() {
+		for (const el of $$("[data-elig]")) {
+			const [cls, text] = eligInfo(Number(el.dataset.elig));
+			el.className = `row__side elig ${cls}`;
+			el.textContent = text;
+		}
+	}
+
+	async function checkEligibility(ids) {
+		const bot = state.bot;
+		const todo = [...new Set(ids)].filter(id => !elig.has(id) && !eligPending.has(id));
+		for (let i = 0; i < todo.length; i += 50) {
+			const batch = todo.slice(i, i + 50);
+			batch.forEach(id => eligPending.add(id));
+			try {
+				const list = await api(`${encodeURIComponent(bot)}/Eligibility?ids=${batch.join(",")}`, { quiet: true });
+				if (bot !== state.bot) return;
+				for (const e of list || []) elig.set(e.AppId, e);
+			} catch {
+				// Steam not reachable or an older plugin: no label rather than a wrong one
+				batch.forEach(id => elig.set(id, { failed: true }));
+			} finally {
+				batch.forEach(id => eligPending.delete(id));
+			}
+			updateEligLabels();
+		}
+	}
+
 	async function loadIdle() {
 		const msg = $("#idle-msg");
 		message(msg, "");
+		elig.clear();
 		try {
 			const bots = await request(`${ASF_API}/Bot/${encodeURIComponent(state.bot)}`);
 			state.botConfig = bots[state.bot].BotConfig;
 			state.idle = [...(state.botConfig.GamesPlayedWhileIdle || [])];
 			renderIdle();
+			checkEligibility(state.idle);
 			await loadLibrary().catch(() => null);
 			renderIdle();
 		} catch (e) {
@@ -745,6 +796,7 @@
 					h("div", { class: "row__name" }, gameName(appId)),
 					h("div", { class: "muted small" }, `AppID ${appId}${game ? ` · ${t("picker.played", hours(game.PlaytimeMinutes))}` : ""}`)
 				),
+				eligLabel(appId),
 				h("div", { class: "row__actions" }, h("button", { type: "button", class: "button button--small", onclick: () => { state.idle = state.idle.filter(id => id !== appId); renderIdle(); } }, t("idle.remove")))
 			));
 		}
@@ -756,6 +808,7 @@
 		// Keep the existing order, append the new ones
 		state.idle = [...state.idle.filter(id => picked.includes(id)), ...picked.filter(id => !state.idle.includes(id))];
 		renderIdle();
+		checkEligibility(state.idle);
 	}
 
 	async function saveIdle() {

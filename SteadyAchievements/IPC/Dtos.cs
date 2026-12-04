@@ -79,6 +79,17 @@ public sealed class HistoryDto {
 	public double Percent { get; init; }
 }
 
+// Whether an app would get achievements if ASF played it (the idle page and the game picker)
+public sealed class EligibilityDto {
+	public uint AppId { get; init; }
+	public bool Eligible { get; init; }
+	public string Status { get; init; } = "";
+
+	// Machine-readable reason (a Verdict name or "Playtime") so the panel can translate it
+	public string Reason { get; init; } = "";
+	public double ReasonValue { get; init; }
+}
+
 public sealed class LibraryGameDto {
 	public uint AppId { get; init; }
 	public string Name { get; init; } = "";

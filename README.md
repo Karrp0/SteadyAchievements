@@ -42,7 +42,7 @@ A plugin for [ArchiSteamFarm](https://github.com/JustArchiNET/ArchiSteamFarm) (A
   - settings and history.
 
   The panel looks like ASF's own web UI and shares its theme colour, dark mode, language and password. It offers all 40 of ASF's languages: Turkish, English, German, Spanish, French, Polish, Portuguese (BR), Russian and Simplified Chinese are complete; the others translate the main screens and fall back to English for longer help texts.
-- **Hour boosting page:** edit ASF's idle list (`GamesPlayedWhileIdle`) by searching your library by name instead of typing AppIDs. The blacklist and allowlist use the same picker.
+- **Hour boosting page:** edit ASF's idle list (`GamesPlayedWhileIdle`) by searching your library by name instead of typing AppIDs. Each game, in the list and in the picker, shows whether its achievements would be unlocked, and if not, why. The blacklist and allowlist use the same picker.
 - **Discord:** it can notify you when a game is finished, on every achievement if you like, with a daily summary, and when something goes wrong.
 - **Privacy:** on the server the plugin connects to nothing but Steam; the only exception is your own webhook, if you turn Discord on. The panel page, like ASF's own panel, loads its font from Google Fonts and game and achievement images from Steam's image servers in your browser.
 
