@@ -106,6 +106,7 @@ Ayarlar her bot için ayrı tutulur: `config/SteadyAchievements/<bot>.settings.j
 | `ProtectDlc` | `true` | Sahip olmadığın başarımlı DLC'si olan oyunları atla. |
 | `RespectAsfBlacklist` | `true` | ASF'nin `Blacklist` ayarındaki oyunları da atla. |
 | `Blacklist` / `Allowlist` | `[]` | AppID listeleri. İzin listesi çevrimiçi, DLC ve geliştirici kontrollerini aşar; VAC'ı aşamaz. |
+| `OnlyListed` | `false` | Sadece ASF'nin saat kasma listesindeki (`GamesPlayedWhileIdle`) ve izin listesindeki oyunlara dokunur. Kart düşürülen ve kütüphanedeki diğer oyunlar atlanır, otomatik oynatma çalışmaz; diğer oyunların planları silinmez, bekler. |
 | `BlockedDevelopers` / `BlockedPublishers` | `[]` | Bu geliştiricilerin / yayıncıların oyunlarına dokunma. |
 | `AutoPlay` | `false` | ASF boştayken uygun oyunları kendisi seçip oynatır. |
 | `AutoPlayRotateHours` | `4` | Otomatik oyunda ASF'nin kart kontrolü için kaç saatte bir ara verileceği. |

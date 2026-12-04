@@ -372,6 +372,26 @@ public sealed class EligibilityTests {
 	}
 
 	[TestMethod]
+	public void OnlyListedKeepsToIdleAndAllowlist() {
+		BotSettings s = new() { OnlyListed = true, Allowlist = [2] };
+		uint[] idle = [1];
+
+		Assert.AreEqual(Verdict.Ok, Eligibility.Evaluate(1, Facts(Categories.Achievements), s, NoBlacklist, [], idle));
+		Assert.AreEqual(Verdict.Ok, Eligibility.Evaluate(2, Facts(Categories.Achievements), s, NoBlacklist, [], idle));
+		Assert.AreEqual(Verdict.NotListed, Eligibility.Evaluate(3, Facts(Categories.Achievements), s, NoBlacklist, [], idle));
+		Assert.AreEqual(Verdict.NotListed, Eligibility.Evaluate(3, Facts(Categories.Achievements), s, NoBlacklist, []));
+
+		// The idle list does not override the other checks, and VAC still wins
+		Assert.AreEqual(Verdict.NoAchievements, Eligibility.Evaluate(1, Facts(), s, NoBlacklist, [], idle));
+		Assert.AreEqual(Verdict.Vac, Eligibility.Evaluate(3, Facts(Categories.Achievements, Categories.Vac), s, NoBlacklist, [], idle));
+
+		// Off (the default): everything eligible stays eligible
+		s.OnlyListed = false;
+		Assert.AreEqual(Verdict.Ok, Eligibility.Evaluate(3, Facts(Categories.Achievements), s, NoBlacklist, [], idle));
+		Assert.IsTrue(Eligibility.IsListed(3, s, idle));
+	}
+
+	[TestMethod]
 	public void TogglesTurnChecksOff() {
 		BotSettings s = new() { ExcludeVac = false, ExcludeOnline = false, ProtectDlc = false };
 

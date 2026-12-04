@@ -233,12 +233,12 @@ internal sealed class BotWorker : IDisposable {
 
 	private async Task<(bool Ok, string Reason, string Code, double Value)> Check(uint appId, AppFacts? facts, bool ignorePlaytime) {
 		IReadOnlySet<uint> asfBlacklist = (IReadOnlySet<uint>?) ASF.GlobalConfig?.Blacklist ?? new HashSet<uint>();
-		Verdict verdict = Eligibility.Evaluate(appId, facts, Settings, asfBlacklist, []);
+		Verdict verdict = Eligibility.Evaluate(appId, facts, Settings, asfBlacklist, [], Bot.BotConfig.GamesPlayedWhileIdle);
 
 		if ((verdict == Verdict.Ok) && Settings.ProtectDlc && (facts != null) && (facts.Dlcs.Length > 0) && !Settings.Allowlist.Contains(appId)) {
 			await AppInfo.Get(Bot, facts.Dlcs).ConfigureAwait(false);
 			List<uint> missing = Eligibility.MissingAchievementDlcs(facts, AppInfo.Peek, GetOwnedApps());
-			verdict = Eligibility.Evaluate(appId, facts, Settings, asfBlacklist, missing);
+			verdict = Eligibility.Evaluate(appId, facts, Settings, asfBlacklist, missing, Bot.BotConfig.GamesPlayedWhileIdle);
 		}
 
 		if (verdict != Verdict.Ok) {
@@ -514,7 +514,8 @@ internal sealed class BotWorker : IDisposable {
 
 	private async Task HandleAutoPlay(DateTime now, bool inWindow) {
 		CardsFarmer farmer = Bot.CardsFarmer;
-		bool wanted = Settings.Enabled && Settings.AutoPlay && inWindow && Bot.IsPlayingPossible && !farmer.NowFarming && (farmer.GamesToFarmReadOnly.Count == 0);
+		// OnlyListed: the idle list is all that may be played for achievements, so nothing is picked from the library
+		bool wanted = Settings.Enabled && Settings.AutoPlay && !Settings.OnlyListed && inWindow && Bot.IsPlayingPossible && !farmer.NowFarming && (farmer.GamesToFarmReadOnly.Count == 0);
 
 		if (State.AutoPlaying.Count > 0) {
 			bool rotate = State.AutoPlayStartedUtc is DateTime started && (now - started >= TimeSpan.FromHours(Settings.AutoPlayRotateHours));
@@ -848,7 +849,7 @@ internal sealed class BotWorker : IDisposable {
 			Connected = Bot.IsConnectedAndLoggedOn,
 			Enabled = Settings.Enabled,
 			Simulation = Settings.Simulation,
-			AutoPlay = Settings.AutoPlay,
+			AutoPlay = Settings.AutoPlay && !Settings.OnlyListed,
 			AutoPlaying = [.. State.AutoPlaying],
 			InWindow = InWindowNow,
 			ActiveHours = Settings.ActiveHours,
@@ -858,7 +859,8 @@ internal sealed class BotWorker : IDisposable {
 			MaxPerDay = Settings.MaxPerDay,
 			TrimmedRuntime = SteadyAchievementsPlugin.TrimmedRuntime,
 			PluginVersion = typeof(SteadyAchievementsPlugin).Assembly.GetName().Version?.ToString(3) ?? "",
-			Games = State.Plans.Values.Where(static p => !p.IsCompleted).OrderByDescending(p => slots.Contains(p.AppId)).ThenBy(static p => p.CreatedUtc).Select(ToDto).ToList(),
+			// With OnlyListed, plans of games no longer listed are kept (turning it off brings them back) but not shown as in progress
+			Games = State.Plans.Values.Where(p => !p.IsCompleted && Eligibility.IsListed(p.AppId, Settings, Bot.BotConfig.GamesPlayedWhileIdle)).OrderByDescending(p => slots.Contains(p.AppId)).ThenBy(static p => p.CreatedUtc).Select(ToDto).ToList(),
 			Completed = State.Plans.Values.Where(static p => p.IsCompleted).OrderByDescending(static p => p.CompletedUtc).Select(ToDto).ToList(),
 			Playing = [.. PlayingSnapshot],
 			History = RecentHistory(100)

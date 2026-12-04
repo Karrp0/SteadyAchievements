@@ -112,6 +112,7 @@ Settings are kept per bot in `config/SteadyAchievements/<bot>.settings.json`. Ch
 | `ProtectDlc` | `true` | Skip games with achievement DLC you don't own. |
 | `RespectAsfBlacklist` | `true` | Also skip the games in ASF's own `Blacklist`. |
 | `Blacklist` / `Allowlist` | `[]` | AppID lists. The allowlist bypasses the online, DLC and developer checks, but never the VAC check. |
+| `OnlyListed` | `false` | Only touch games in ASF's idle list (`GamesPlayedWhileIdle`) or the allowlist. Card-farmed and other library games are left alone and auto play does not run; plans of other games are kept, paused. |
 | `BlockedDevelopers` / `BlockedPublishers` | `[]` | Never touch games by these developers / publishers. |
 | `AutoPlay` | `false` | Pick and play eligible games while ASF is idle. |
 | `AutoPlayRotateHours` | `4` | During auto play, how often (in hours) ASF gets a break to check for cards. |

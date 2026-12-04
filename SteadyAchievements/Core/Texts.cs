@@ -36,6 +36,7 @@ internal static class Texts {
 		["verdict.Online"] = ("çevrimiçi / çok oyunculu", "online / multiplayer"),
 		["verdict.NoAchievements"] = ("Steam başarımı yok", "no Steam achievements"),
 		["verdict.MissingDlc"] = ("sahip olmadığın başarımlı DLC var", "has achievement DLC you don't own"),
+		["verdict.NotListed"] = ("saat kasma / izin listesinde değil", "not in the idle list or the allowlist"),
 		["verdict.Playtime"] = ("oynama süresi henüz {0} saatin altında", "playtime still below {0} h"),
 
 		// Log

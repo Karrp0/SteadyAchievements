@@ -28,6 +28,8 @@ public sealed class BotSettings {
 	public double SkipRarerThan { get; set; }
 
 	// Which games
+	// Only games on the allowlist or in ASF's GamesPlayedWhileIdle; also keeps auto play from picking games
+	public bool OnlyListed { get; set; }
 	public bool ExcludeVac { get; set; } = true;
 	public bool ExcludeOnline { get; set; } = true;
 	public bool ProtectDlc { get; set; } = true;
