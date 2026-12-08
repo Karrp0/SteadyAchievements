@@ -7,10 +7,10 @@
 	const MOBILE = window.matchMedia("(max-width: 760px)");
 
 	// Our own keys, plus ASF-ui's keys (same origin): ASF's panel and this one share password, theme, language and menu state
-	const KEYS = { bot: "steady.bot" };
+	const KEYS = { bot: "steady.bot", pickerFilter: "steady.pickerFilter" };
 	const ASF_KEYS = { password: "asf-ui:ipc-password", theme: "asf-ui:layout:theme", dark: "asf-ui:layout:dark-mode", locale: "asf-ui:locale", small: "asf-ui:layout:small-navigation" };
 	const THEMES = [["blue", "#367fa9"], ["red", "#a92616"], ["teal", "#359392"], ["purple", "#504d8e"], ["green", "#00a65a"], ["orange", "#d58d18"]];
-	const PAGES = ["overview", "games", "history", "settings", "idle", "help"];
+	const PAGES = ["overview", "games", "lock", "history", "settings", "idle", "help"];
 	const MAX_IDLE_GAMES = 32;
 
 	const $ = (sel, root = document) => root.querySelector(sel);
@@ -372,6 +372,7 @@
 		}
 
 		renderHistory();
+		renderLockGames();
 	}
 
 	function gameRow(g, simulation) {
@@ -446,7 +447,7 @@
 				h("div", { class: "small" },
 					h("span", { class: stateClass[a.State] || "muted" }, t(`ach.${a.State}`)),
 					a.Percent != null ? ` · ${percent(a.Percent)}` : "",
-					a.FinishedUtc ? ` · ${dateTime(a.FinishedUtc)}` : "",
+					a.FinishedUtc || a.UnlockedUtc ? ` · ${dateTime(a.FinishedUtc || a.UnlockedUtc)}` : "",
 					a.EtaUtc ? ` · ${relative(a.EtaUtc)}` : ""
 				)
 			)
@@ -461,12 +462,13 @@
 			list.append(h("p", { class: "empty" }, t("hist.empty")));
 			return;
 		}
-		const kindClass = { Unlocked: "text-ok", Completed: "text-theme", Failed: "text-error", Skipped: "text-warn", Simulated: "muted" };
+		const kindClass = { Unlocked: "text-ok", Completed: "text-theme", Failed: "text-error", Skipped: "text-warn", Simulated: "muted", Locked: "text-warn" };
 		for (const item of items) {
 			list.append(h("div", { class: "row" },
 				h("div", { class: "row__main" },
 					h("div", {}, h("span", { class: kindClass[item.Kind] || "" }, t(`hist.${item.Kind}`)), " · ", h("strong", {}, item.Achievement || item.Game)),
-					item.Achievement ? h("div", { class: "muted small" }, `${item.Game}${item.Percent ? ` · ${percent(item.Percent)}` : ""}`) : null
+					item.Achievement ? h("div", { class: "muted small" }, `${item.Game}${item.Percent ? ` · ${percent(item.Percent)}` : ""}`) : null,
+					item.Kind === "Locked" && item.Count ? h("div", { class: "muted small" }, t("lock.histCount", item.Count)) : null
 				),
 				h("div", { class: "row__side muted", title: dateTime(item.Utc) }, relative(item.Utc))
 			));
@@ -632,12 +634,18 @@
 	const gameName = appId => (state.libraryById && state.libraryById.get(appId)?.Name) || `AppID ${appId}`;
 	const hours = minutes => new Intl.NumberFormat(state.locale, { maximumFractionDigits: 1 }).format(minutes / 60);
 
-	// Opens the library picker; resolves to the chosen AppIDs, or null when cancelled
-	async function pickGames(selected, max = Infinity) {
+	// Opens the library picker; resolves to the chosen AppIDs, or null when cancelled.
+	// filter: which games are listed first (all, stats, eligible, selected); the last choice is remembered.
+	async function pickGames(selected, max = Infinity, filter = null) {
 		const dialog = $("#picker");
 		const list = $("#picker-list");
 		const search = $("#picker-search");
+		const filterSelect = $("#picker-filter");
+		const status = $("#picker-status");
 		const chosen = new Set(selected);
+		filterSelect.value = filter || store.get(KEYS.pickerFilter) || "all";
+		if (!filterSelect.value) filterSelect.value = "all";
+		status.hidden = true;
 		search.value = "";
 		search.placeholder = t("picker.search");
 		list.replaceChildren(h("p", { class: "muted" }, t("ach.loading")));
@@ -655,10 +663,29 @@
 			$("#picker-count").textContent = Number.isFinite(max) ? t("picker.countMax", chosen.size, max) : t("picker.count", chosen.size);
 		};
 
+		// HasStats is missing from older plugins: treat those games as having achievements
+		const hasStats = g => g.HasStats !== false;
+
 		const render = () => {
 			const query = search.value.trim().toLocaleLowerCase(state.locale);
 			const byPlaytime = $("#picker-sort").value === "playtime";
-			const matches = games
+			const filterBy = filterSelect.value;
+			let pool = games;
+			status.hidden = true;
+			if (filterBy === "stats") pool = games.filter(hasStats);
+			else if (filterBy === "selected") pool = games.filter(g => chosen.has(g.AppId));
+			else if (filterBy === "eligible") {
+				// Needs the plugin's verdict for every game with achievements: asked in batches, the list grows as answers come
+				const candidates = games.filter(hasStats);
+				const waiting = candidates.filter(g => !elig.has(g.AppId)).length;
+				pool = candidates.filter(g => { const e = elig.get(g.AppId); return chosen.has(g.AppId) || (e && !e.failed && e.Eligible && !e.Finished); });
+				if (waiting) {
+					status.hidden = false;
+					status.textContent = t("picker.checkingAll", candidates.length - waiting, candidates.length);
+					checkEligibility(candidates.map(g => g.AppId));
+				}
+			}
+			const matches = pool
 				.filter(g => !query || g.Name.toLocaleLowerCase(state.locale).includes(query) || String(g.AppId) === query)
 				.sort((a, b) => (chosen.has(b.AppId) - chosen.has(a.AppId)) || (byPlaytime ? b.PlaytimeMinutes - a.PlaytimeMinutes : a.Name.localeCompare(b.Name, state.locale)))
 				.slice(0, 300);
@@ -690,14 +717,17 @@
 
 		search.oninput = render;
 		$("#picker-sort").onchange = render;
+		filterSelect.onchange = () => { store.set(KEYS.pickerFilter, filterSelect.value); render(); };
+		// Answers for the "eligible" filter re-render the list; other filters only update the labels
+		state.onElig = () => { if (filterSelect.value === "eligible") render(); };
 		render();
 		search.focus();
 
 		return new Promise(resolve => {
-			const done = value => { dialog.close(); resolve(value); };
+			const done = value => { state.onElig = null; dialog.close(); resolve(value); };
 			$$(".modal__actions button", dialog).forEach(b => { b.onclick = () => done(b.value === "ok" ? [...chosen] : null); });
 			$("#picker-close").onclick = () => done(null);
-			dialog.oncancel = () => resolve(null);
+			dialog.oncancel = () => { state.onElig = null; resolve(null); };
 		});
 	}
 
@@ -764,6 +794,7 @@
 				batch.forEach(id => eligPending.delete(id));
 			}
 			updateEligLabels();
+			if (state.onElig) state.onElig();
 		}
 	}
 
@@ -823,6 +854,157 @@
 		} catch (e) {
 			if (e.status !== 401) message(msg, t("err.server", e.message), true);
 		}
+	}
+
+	// ------------------------------------------------------------ lock achievements again
+
+	// Games picked from the library on this visit, besides the ones the plugin knows
+	const lockExtra = new Map();
+
+	function renderLockGames() {
+		const list = $("#lock-games");
+		const s = state.status;
+		if (!list || !s) return;
+		const rows = new Map();
+		for (const g of [...s.Games, ...s.Completed]) {
+			const open = g.Done + g.UnlockedBefore;
+			if (open > 0) rows.set(g.AppId, { AppId: g.AppId, Name: g.Name, Capsule: g.Capsule, text: t("lock.count", open, g.Total) });
+		}
+		for (const g of lockExtra.values()) {
+			if (!rows.has(g.AppId)) rows.set(g.AppId, { ...g, text: t("lock.picked") });
+		}
+		list.replaceChildren();
+		if (!rows.size) list.append(h("p", { class: "empty" }, t("lock.empty")));
+		for (const g of [...rows.values()].sort((a, b) => a.Name.localeCompare(b.Name, state.locale))) {
+			list.append(h("div", { class: "row" },
+				capsule(g.AppId, g.Capsule, g.Name),
+				h("div", { class: "row__main" }, h("div", { class: "row__name" }, g.Name), h("div", { class: "muted small" }, `AppID ${g.AppId} · ${g.text}`)),
+				h("div", { class: "row__actions" }, h("button", { type: "button", class: "button button--small", onclick: () => openLock(g.AppId, g.Name) }, t("lock.open")))
+			));
+		}
+	}
+
+	async function pickLockGame() {
+		const picked = await pickGames([], 1, "stats");
+		if (!picked || !picked.length) return;
+		const appId = picked[0];
+		const game = state.libraryById && state.libraryById.get(appId);
+		lockExtra.set(appId, { AppId: appId, Name: gameName(appId), Capsule: game ? game.Capsule : "" });
+		renderLockGames();
+		openLock(appId, gameName(appId));
+	}
+
+	// Unlocks within the same minute as at least LOCK_BURST others look like a tool, not play
+	const LOCK_BURST = 3;
+	const minuteOf = iso => (iso ? String(iso).slice(0, 16) : "");
+
+	async function openLock(appId, name) {
+		const dialog = $("#lock");
+		const body = $("#lock-body");
+		const summary = $("#lock-summary");
+		const go = $("#lock-go");
+		const msg = $("#lock-msg");
+		const chosen = new Set();
+		let unlocked = [];
+		let bursts = new Map();
+
+		$("#lock-title").textContent = name;
+		summary.textContent = "";
+		message(msg, "");
+		go.disabled = true;
+		go.textContent = t("lock.go", 0);
+		body.replaceChildren(h("p", { class: "muted" }, t("ach.loading")));
+		if (!dialog.open) dialog.showModal();
+
+		const update = () => {
+			go.disabled = chosen.size === 0;
+			go.textContent = t("lock.go", chosen.size);
+			for (const box of $$("input[data-api]", body)) box.checked = chosen.has(box.dataset.api);
+		};
+
+		const load = async () => {
+			let detail;
+			try {
+				detail = await api(`${encodeURIComponent(state.bot)}/Games/${appId}`);
+			} catch (e) {
+				body.replaceChildren(h("p", { class: "text-error" }, e.status === 401 ? "" : t("ach.failed")));
+				return;
+			}
+
+			// Older plugins send no Unlocked flag: fall back to the state
+			unlocked = detail.Achievements.filter(a => (a.Unlocked ?? ["unlocked", "done"].includes(a.State)) === true)
+				.sort((a, b) => String(a.UnlockedUtc || "").localeCompare(String(b.UnlockedUtc || "")));
+			bursts = new Map();
+			for (const a of unlocked) {
+				const key = minuteOf(a.UnlockedUtc);
+				if (key) bursts.set(key, (bursts.get(key) || 0) + 1);
+			}
+			const inBurst = a => (bursts.get(minuteOf(a.UnlockedUtc)) || 0) >= LOCK_BURST;
+			const burstCount = unlocked.filter(inBurst).length;
+			const parts = [t("lock.summary", unlocked.length, detail.Achievements.length)];
+			if (burstCount) parts.push(t("lock.burstSummary", burstCount));
+			summary.textContent = parts.join(" · ");
+			chosen.clear();
+
+			if (!unlocked.length) {
+				body.replaceChildren(h("p", { class: "empty" }, t("lock.noneUnlocked")));
+				update();
+				return;
+			}
+
+			body.replaceChildren(...unlocked.map(a => {
+				const locked = a.Protected === true;
+				const box = h("input", { type: "checkbox", "data-api": a.ApiName, disabled: locked });
+				box.addEventListener("change", () => { box.checked ? chosen.add(a.ApiName) : chosen.delete(a.ApiName); update(); });
+				const same = bursts.get(minuteOf(a.UnlockedUtc)) || 0;
+				return h("label", { class: `picker__item ${locked ? "is-disabled" : ""}` },
+					box,
+					steamImage("icon", [a.Icon], "?"),
+					h("div", { class: "row__main" },
+						h("div", {}, h("strong", {}, a.Name)),
+						h("div", { class: "small" },
+							h("span", { class: "muted" }, a.UnlockedUtc ? dateTime(a.UnlockedUtc) : t("lock.noTime")),
+							same >= LOCK_BURST ? h("span", { class: "lock__burst" }, ` · ${t("lock.burst", same)}`) : "",
+							a.Percent != null ? h("span", { class: "muted" }, ` · ${percent(a.Percent)}`) : "",
+							locked ? h("span", { class: "text-error" }, ` · ${t("lock.protected")}`) : ""
+						)
+					)
+				);
+			}));
+			update();
+		};
+
+		const selectable = () => unlocked.filter(a => a.Protected !== true);
+		$("#lock-all").onclick = () => { selectable().forEach(a => chosen.add(a.ApiName)); update(); };
+		$("#lock-same").onclick = () => {
+			chosen.clear();
+			selectable().filter(a => (bursts.get(minuteOf(a.UnlockedUtc)) || 0) >= LOCK_BURST).forEach(a => chosen.add(a.ApiName));
+			update();
+		};
+		$("#lock-none").onclick = () => { chosen.clear(); update(); };
+		$("#lock-close").onclick = $("#lock-cancel").onclick = () => dialog.close();
+
+		go.onclick = async () => {
+			if (!chosen.size || !confirm(t("lock.ask", chosen.size, name))) return;
+			go.disabled = true;
+			message(msg, t("lock.working"));
+			try {
+				const result = await api(`${encodeURIComponent(state.bot)}/Lock/${appId}`, { method: "POST", body: { ApiNames: [...chosen], Replan: $("#lock-replan").checked } });
+				const text = [t("lock.done", result.Locked)];
+				if (result.StillUnlocked) text.push(t("lock.still", result.StillUnlocked));
+				if (result.Protected) text.push(t("lock.skippedProtected", result.Protected));
+				if (result.Replanned) text.push(t("lock.replanned"));
+				lockExtra.set(appId, { AppId: appId, Name: name, Capsule: (state.libraryById && state.libraryById.get(appId)?.Capsule) || "" });
+				await load();
+				message(msg, text.join(" "), result.StillUnlocked > 0);
+				refreshStatus();
+			} catch (e) {
+				if (e.status !== 401) message(msg, t("err.server", e.message), true);
+				update();
+			}
+		};
+
+		await load();
 	}
 
 	// ------------------------------------------------------------ start
@@ -909,6 +1091,7 @@
 		$$("[data-pick]").forEach(b => b.addEventListener("click", () => pickInto(b.dataset.pick)));
 		["Blacklist", "Allowlist"].forEach(name => $(`[name="${name}"]`).addEventListener("change", showPickedNames));
 		$("#idle-add").addEventListener("click", addIdle);
+		$("#lock-pick").addEventListener("click", pickLockGame);
 		$("#idle-save").addEventListener("click", saveIdle);
 		$("#test-discord").addEventListener("click", testDiscord);
 		$("#detail-close").addEventListener("click", () => $("#detail").close());

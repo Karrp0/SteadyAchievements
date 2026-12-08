@@ -509,3 +509,50 @@ public sealed class ClockTests {
 		Assert.AreEqual(15, Clock.ToLocal(utc, "Europe/Istanbul").Hour);
 	}
 }
+
+[TestClass]
+public sealed class RelockTests {
+	private static readonly string[] ExpectedTargets = ["A", "D"];
+
+	private static AchievementDef Bit(string api, uint stat, int bit, bool unlocked = true, bool isProtected = false) => new(api, api, "", stat, bit, unlocked, isProtected, false, null, 0, "", "");
+
+	[TestMethod]
+	public void PicksOnlyUnlockedAndUnprotected() {
+		List<AchievementDef> schema = [Bit("A", 1, 0), Bit("B", 1, 1, unlocked: false), Bit("C", 1, 2, isProtected: true), Bit("D", 2, 0), Bit("E", 2, 1)];
+
+		(List<AchievementDef> targets, int protectedCount) = Relock.Pick(schema, ["A", "B", "C", "D", "X"]);
+
+		CollectionAssert.AreEqual(ExpectedTargets, targets.Select(static a => a.ApiName).ToArray());
+		Assert.AreEqual(1, protectedCount);
+	}
+
+	[TestMethod]
+	public void ClearsOnlyTheTargetBits() {
+		// Stat 1 has bits 0, 1, 2 and 5 set; stat 2 has bits 0 and 3 set
+		Dictionary<uint, uint> values = new() { [1] = 0b100111, [2] = 0b1001, [9] = 42 };
+		List<AchievementDef> targets = [Bit("A", 1, 0), Bit("C", 1, 2), Bit("D", 2, 3)];
+
+		Dictionary<uint, uint> writes = Relock.Writes(targets, values);
+
+		Assert.AreEqual(2, writes.Count);
+		Assert.AreEqual(0b100010u, writes[1]);
+		Assert.AreEqual(0b0001u, writes[2]);
+		Assert.IsFalse(writes.ContainsKey(9));
+	}
+
+	[TestMethod]
+	public void LockedHistoryKindIsStoredByName() {
+		System.Text.Json.JsonSerializerOptions options = new() { Converters = { new SteadyAchievements.Storage.HistoryKindConverter() } };
+		string json = System.Text.Json.JsonSerializer.Serialize(HistoryKind.Locked, options);
+
+		Assert.AreEqual("\"Locked\"", json);
+		Assert.AreEqual(HistoryKind.Locked, System.Text.Json.JsonSerializer.Deserialize<HistoryKind>(json, options));
+	}
+
+	[TestMethod]
+	public void HighBitIsCleared() {
+		Dictionary<uint, uint> writes = Relock.Writes([Bit("Z", 3, 31)], new Dictionary<uint, uint> { [3] = uint.MaxValue });
+
+		Assert.AreEqual(uint.MaxValue >> 1, writes[3]);
+	}
+}

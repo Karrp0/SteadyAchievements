@@ -309,7 +309,7 @@ internal sealed class BotWorker : IDisposable {
 
 	private async Task CreatePlan(uint appId, DateTime now) {
 		string name = NameOf(appId);
-		(List<AchievementDef>? schema, _, _) = await ReadStats(appId).ConfigureAwait(false);
+		(List<AchievementDef>? schema, _, _, _) = await ReadStats(appId).ConfigureAwait(false);
 
 		if (schema == null) {
 			CoolingUntil[appId] = now + CoolDown;
@@ -345,11 +345,12 @@ internal sealed class BotWorker : IDisposable {
 	}
 
 	// Reads the account's stats for a game. Schema is null when Steam did not answer.
-	private async Task<(List<AchievementDef>? Schema, Dictionary<uint, uint> Values, uint Crc)> ReadStats(uint appId) {
+	// Times: Steam's unlock time of each unlocked achievement, by (stat, bit).
+	private async Task<(List<AchievementDef>? Schema, Dictionary<uint, uint> Values, uint Crc, Dictionary<(uint StatId, int Bit), DateTime> Times)> ReadStats(uint appId) {
 		CMsgClientGetUserStatsResponse? response = await Stats.GetUserStats(Bot.SteamID, appId).ConfigureAwait(false);
 
 		if ((response == null) || ((EResult) response.eresult != EResult.OK)) {
-			return (null, [], 0);
+			return (null, [], 0, []);
 		}
 
 		Dictionary<uint, uint> values = [];
@@ -358,19 +359,29 @@ internal sealed class BotWorker : IDisposable {
 			values[stat.stat_id] = stat.stat_value;
 		}
 
+		Dictionary<(uint StatId, int Bit), DateTime> times = [];
+
+		foreach (CMsgClientGetUserStatsResponse.Achievement_Blocks block in response.achievement_blocks) {
+			for (int bit = 0; (bit < block.unlock_time.Count) && (bit < 32); bit++) {
+				if (block.unlock_time[bit] > 0) {
+					times[(block.achievement_id, bit)] = DateTime.UnixEpoch.AddSeconds(block.unlock_time[bit]);
+				}
+			}
+		}
+
 		if ((response.schema == null) || (response.schema.Length == 0)) {
-			return ([], values, response.crc_stats);
+			return ([], values, response.crc_stats, times);
 		}
 
 		KeyValue schema = new();
 
 		using (MemoryStream stream = new(response.schema)) {
 			if (!schema.TryReadAsBinary(stream)) {
-				return (null, values, response.crc_stats);
+				return (null, values, response.crc_stats, times);
 			}
 		}
 
-		return (SchemaParser.Parse(schema, values, Lang), values, response.crc_stats);
+		return (SchemaParser.Parse(schema, values, Lang), values, response.crc_stats, times);
 	}
 
 	// ---------------------------------------------------------------- unlocking
@@ -391,7 +402,7 @@ internal sealed class BotWorker : IDisposable {
 			return;
 		}
 
-		(List<AchievementDef>? schema, Dictionary<uint, uint> values, uint crc) = await ReadStats(appId).ConfigureAwait(false);
+		(List<AchievementDef>? schema, Dictionary<uint, uint> values, uint crc, _) = await ReadStats(appId).ConfigureAwait(false);
 
 		if (schema == null) {
 			await Failed(plan, step, "no response", now).ConfigureAwait(false);
@@ -605,7 +616,7 @@ internal sealed class BotWorker : IDisposable {
 				}
 
 				scans++;
-				(List<AchievementDef>? schema, _, _) = await ReadStats(appId).ConfigureAwait(false);
+				(List<AchievementDef>? schema, _, _, _) = await ReadStats(appId).ConfigureAwait(false);
 
 				if (schema == null) {
 					continue;
@@ -682,7 +693,7 @@ internal sealed class BotWorker : IDisposable {
 
 		for (int i = State.History.Count - 1; (i >= 0) && (result.Count < count); i--) {
 			HistoryEntry h = State.History[i];
-			result.Add(new HistoryDto { Utc = h.Utc, Kind = h.Kind.ToString(), AppId = h.AppId, Game = h.Game, Achievement = h.Achievement, Percent = h.Percent });
+			result.Add(new HistoryDto { Utc = h.Utc, Kind = h.Kind.ToString(), AppId = h.AppId, Game = h.Game, Achievement = h.Achievement, Percent = h.Percent, Count = h.Count });
 		}
 
 		return result;
@@ -739,6 +750,7 @@ internal sealed class BotWorker : IDisposable {
 					AppId = g.AppId,
 					Name = g.Name,
 					PlaytimeMinutes = g.PlaytimeMinutes,
+					HasStats = g.HasStats,
 					Capsule = AppInfo.Peek(g.AppId) is { CapsuleImage.Length: > 0 } facts ? AppFacts.ImageUrl(g.AppId, facts.CapsuleImage, "") : ""
 				}
 			).ToList();
@@ -835,6 +847,74 @@ internal sealed class BotWorker : IDisposable {
 		}
 	}
 
+	internal const int MaxLockNames = 1000;
+
+	// Locks achievements of a game again on Steam (clears their bits), for example ones another tool unlocked all at
+	// once. Progress stats are left as they are. Null when Steam cannot be asked.
+	internal async Task<(LockResultDto? Result, string? Error)> Lock(uint appId, IReadOnlyCollection<string> apiNames, bool replan) {
+		ArgumentNullException.ThrowIfNull(apiNames);
+
+		await Gate.WaitAsync().ConfigureAwait(false);
+
+		try {
+			// Simulation promises that nothing is written to Steam
+			if (Settings.Simulation) {
+				return (null, Texts.Get(Lang, "lock.simulation"));
+			}
+
+			if (!Bot.IsConnectedAndLoggedOn) {
+				return (null, Texts.Get(Lang, "cmd.notConnected"));
+			}
+
+			(List<AchievementDef>? schema, Dictionary<uint, uint> values, uint crc, _) = await ReadStats(appId).ConfigureAwait(false);
+
+			if (schema == null) {
+				return (null, "Steam");
+			}
+
+			(List<AchievementDef> targets, int protectedCount) = Relock.Pick(schema, apiNames);
+
+			if (targets.Count == 0) {
+				return (new LockResultDto { Protected = protectedCount }, null);
+			}
+
+			Dictionary<uint, uint> writes = Relock.Writes(targets, values);
+
+			CMsgClientStoreUserStatsResponse? response = await Stats.StoreStats(Bot.SteamID, appId, crc, writes.Select(static pair => (pair.Key, pair.Value)).ToList()).ConfigureAwait(false);
+
+			if ((response == null) || ((EResult) response.eresult != EResult.OK) || (response.stats_failed_validation.Count > 0)) {
+				return (null, response == null ? "timeout" : response.stats_failed_validation.Count > 0 ? "failed validation" : ((EResult) response.eresult).ToString());
+			}
+
+			// Read back what Steam holds now, rather than trusting the answer
+			(List<AchievementDef>? after, _, _, _) = await ReadStats(appId).ConfigureAwait(false);
+			HashSet<string> targetNames = targets.Select(static a => a.ApiName).ToHashSet(StringComparer.Ordinal);
+			int still = after?.Count(a => targetNames.Contains(a.ApiName) && a.Unlocked) ?? 0;
+			int locked = targets.Count - still;
+			bool replanned = replan && (locked > 0);
+			string name = NameOf(appId);
+
+			if (locked > 0) {
+				State.AddHistory(new HistoryEntry { Utc = DateTime.UtcNow, Kind = HistoryKind.Locked, AppId = appId, Game = name, Count = locked });
+				Bot.ArchiLogger.LogGenericInfo(LogPrefix + Texts.Format(Lang, "log.locked", name, locked));
+			}
+
+			if (replanned) {
+				// The next tick builds a new plan that includes the locked achievements
+				State.Plans.Remove(appId);
+				State.Library.Remove(appId);
+				CoolingUntil.Remove(appId);
+			}
+
+			StateDirty = true;
+			await SaveState().ConfigureAwait(false);
+
+			return (new LockResultDto { Locked = locked, StillUnlocked = still, Protected = protectedCount, Replanned = replanned }, null);
+		} finally {
+			Gate.Release();
+		}
+	}
+
 	internal Task<bool> SendTestNotice() => Discord.Send(Settings.DiscordWebhook, Bot.BotName, NoticeKind.Test, Texts.Get(Lang, "dc.test"), Lang, Settings.Simulation);
 
 	internal Task<StatusDto> BuildStatus() => Locked(StatusNow);
@@ -906,7 +986,7 @@ internal sealed class BotWorker : IDisposable {
 
 	internal async Task<GameDetailDto?> GetGameDetail(uint appId) {
 		// Read Steam first, without holding the lock, then merge with the plan
-		(List<AchievementDef>? schema, _, _) = await ReadStats(appId).ConfigureAwait(false);
+		(List<AchievementDef>? schema, _, _, Dictionary<(uint StatId, int Bit), DateTime> times) = await ReadStats(appId).ConfigureAwait(false);
 		Dictionary<string, double> percents = await GlobalPercents.Get(appId).ConfigureAwait(false) ?? [];
 
 		if (schema == null) {
@@ -951,7 +1031,10 @@ internal sealed class BotWorker : IDisposable {
 							FinishedUtc = step?.FinishedUtc,
 							EtaUtc = eta,
 							Icon = (def.Unlocked || (step?.State is StepState.Done or StepState.Simulated) ? def.Icon : def.IconGray) is { Length: > 0 } icon ? $"https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/{appId}/{icon}" : "",
-							Hidden = def.Hidden
+							Hidden = def.Hidden,
+							Unlocked = def.Unlocked,
+							UnlockedUtc = def.Unlocked && times.TryGetValue((def.StatId, def.Bit), out DateTime unlockedUtc) ? unlockedUtc : null,
+							Protected = def.Protected
 						};
 					}
 				).OrderBy(static a => a.State switch {

@@ -442,7 +442,11 @@ p.form-item__description { margin: -.5em 0 1em; }
 .picked { display: flex; flex-wrap: wrap; gap: .3em; margin-top: .4em; }
 .picked span { font-size: .8em; padding: .1em .5em; border-radius: var(--radius); background: var(--color-background); color: var(--color-text-secondary); }
 
-.picker__tools { display: grid; grid-template-columns: 1fr 12em; gap: .5em; margin-bottom: .75em; }
+.picker__tools { display: grid; grid-template-columns: 1fr 14em 12em; gap: .5em; margin-bottom: .75em; }
+#picker-status { margin-bottom: .5em; }
+.lock__tools { display: flex; flex-wrap: wrap; gap: .5em; margin: .6em 0 .75em; }
+.picker__item.is-disabled { cursor: default; opacity: .55; }
+.lock__burst { color: var(--color-warn, #d58d18); }
 .picker__list { max-height: min(60vh, 560px); overflow-y: auto; margin-bottom: .75em; }
 .picker__item { display: flex; align-items: center; gap: .75em; padding: .45em .5em; border-radius: var(--radius); cursor: pointer; }
 .picker__item:hover { background: var(--color-background-light); }

@@ -77,6 +77,25 @@
 		window.I18N[code] = dict;
 	}
 
+	// The lock page's menu entry and history label
+	const lock = {
+		"be-BY": ["Заблакаваць дасягненні", "Заблакавана"], "bg-BG": ["Заключване на постижения", "Заключено"], "bs-BA": ["Zaključaj dostignuća", "Zaključano"],
+		"ca-ES": ["Bloqueja assoliments", "Bloquejat"], "cs-CZ": ["Zamknout úspěchy", "Zamčeno"], "da-DK": ["Lås præstationer", "Låst"],
+		"el-GR": ["Κλείδωμα επιτευγμάτων", "Κλειδώθηκε"], "fa-IR": ["قفل کردن دستاوردها", "قفل شد"], "fi-FI": ["Lukitse saavutukset", "Lukittu"],
+		"he-IL": ["נעילת הישגים", "ננעל"], "hr-HR": ["Zaključaj postignuća", "Zaključano"], "hu-HU": ["Teljesítmények zárolása", "Zárolva"],
+		"id-ID": ["Kunci pencapaian", "Dikunci"], "it-IT": ["Blocca obiettivi", "Bloccato"], "ja-JP": ["実績をロック", "ロック済み"],
+		"ka-GE": ["მიღწევების დაბლოკვა", "დაბლოკილია"], "ko-KR": ["도전 과제 잠금", "잠김"], "lt-LT": ["Užrakinti pasiekimus", "Užrakinta"],
+		"lv-LV": ["Bloķēt sasniegumus", "Bloķēts"], "nl-NL": ["Prestaties vergrendelen", "Vergrendeld"], "no-NO": ["Lås prestasjoner", "Låst"],
+		"ro-RO": ["Blochează realizările", "Blocat"], "sk-SK": ["Zamknúť úspechy", "Zamknuté"], "sr-CS": ["Zaključaj dostignuća", "Zaključano"],
+		"sv-SE": ["Lås prestationer", "Låst"], "th-TH": ["ล็อกความสำเร็จ", "ล็อกแล้ว"], "uk-UA": ["Заблокувати досягнення", "Заблоковано"],
+		"vi-VN": ["Khóa thành tựu", "Đã khóa"], "zh-TW": ["鎖定成就", "已鎖定"]
+	};
+	for (const [code, [nav, hist]] of Object.entries(lock)) {
+		if (!window.I18N[code]) continue;
+		window.I18N[code]["nav.lock"] = nav;
+		window.I18N[code]["hist.Locked"] = hist;
+	}
+
 	// Portuguese (Portugal) and Chinese (Hong Kong) reuse their closest full translations
 	window.I18N["pt-PT"] = { ...window.I18N["pt-BR"] };
 	window.I18N["zh-HK"] = { ...window.I18N["zh-TW"] };

@@ -55,6 +55,8 @@ internal static class Texts {
 		["log.modeReal"] = ("Gerçek moda geçildi; simülasyon planları silinip gerçek durumdan yeniden kurulacak.", "Switched to real mode; simulated plans will be rebuilt from the real state."),
 		["log.autoPlay"] = ("Otomatik oyun: {0}", "Auto play: {0}"),
 		["log.autoStop"] = ("Otomatik oyun bırakıldı, kontrol ASF'de.", "Auto play released, ASF is back in control."),
+		["log.locked"] = ("{0}: {1} başarım Steam'de yeniden kilitlendi.", "{0}: locked {1} achievements again on Steam."),
+		["lock.simulation"] = ("Simülasyon modunda Steam'e hiçbir şey yazılmaz; kilitlemek için gerçek moda geç.", "Simulation mode never writes to Steam; switch to real mode to lock achievements."),
 		["log.tickError"] = ("Beklenmeyen hata: {0}", "Unexpected error: {0}"),
 
 		// Commands

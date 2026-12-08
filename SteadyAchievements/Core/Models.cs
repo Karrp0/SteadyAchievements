@@ -134,7 +134,10 @@ internal enum HistoryKind : byte {
 	Simulated,
 	Failed,
 	Skipped,
-	Completed
+	Completed,
+
+	// Achievements locked again from the panel
+	Locked
 }
 
 internal sealed class HistoryEntry {
@@ -144,6 +147,9 @@ internal sealed class HistoryEntry {
 	public string Game { get; set; } = "";
 	public string Achievement { get; set; } = "";
 	public double Percent { get; set; }
+
+	// How many achievements a Locked entry covers
+	public int Count { get; set; }
 }
 
 internal sealed class LibraryEntry {

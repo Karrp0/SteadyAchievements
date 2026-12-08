@@ -36,6 +36,7 @@
 			<div class="side-menu__category" data-i18n="nav.groupAchievements"></div>
 			<a class="side-menu__item" href="#overview" data-tab="overview"><i data-icon="gauge"></i><span data-i18n="nav.overview"></span></a>
 			<a class="side-menu__item" href="#games" data-tab="games"><i data-icon="gamepad"></i><span data-i18n="nav.games"></span></a>
+			<a class="side-menu__item" href="#lock" data-tab="lock"><i data-icon="lock"></i><span data-i18n="nav.lock"></span></a>
 			<a class="side-menu__item" href="#history" data-tab="history"><i data-icon="history"></i><span data-i18n="nav.history"></span></a>
 
 			<div class="side-menu__category" data-i18n="nav.groupConfig"></div>
@@ -230,6 +231,18 @@
 				</div>
 			</section>
 
+			<!-- Lock achievements again -->
+			<section id="tab-lock" class="tab" hidden>
+				<div class="box">
+					<h3 class="box__title" data-i18n="lock.title"></h3>
+					<p class="form-item__description" data-i18n="lock.help"></p>
+					<div id="lock-games"></div>
+					<div class="box__actions">
+						<button type="button" class="button" id="lock-pick" data-i18n="lock.pick"></button>
+					</div>
+				</div>
+			</section>
+
 			<!-- History -->
 			<section id="tab-history" class="tab" hidden>
 				<div class="box">
@@ -267,16 +280,43 @@
 		</div>
 		<div class="picker__tools">
 			<input id="picker-search" class="form-item__input" type="search" autocomplete="off">
+			<select id="picker-filter" class="form-item__input" data-title="picker.filter">
+				<option value="all" data-i18n="picker.fAll"></option>
+				<option value="stats" data-i18n="picker.fStats"></option>
+				<option value="eligible" data-i18n="picker.fEligible"></option>
+				<option value="selected" data-i18n="picker.fSelected"></option>
+			</select>
 			<select id="picker-sort" class="form-item__input">
 				<option value="playtime" data-i18n="picker.byPlaytime"></option>
 				<option value="name" data-i18n="picker.byName"></option>
 			</select>
 		</div>
+		<div id="picker-status" class="muted small" hidden></div>
 		<div id="picker-list" class="picker__list"></div>
 		<div class="modal__actions">
 			<span id="picker-count" class="muted picker__count"></span>
 			<button type="button" value="cancel" class="button" data-i18n="picker.cancel"></button>
 			<button type="button" value="ok" class="button button--confirm" data-i18n="picker.ok"></button>
+		</div>
+	</dialog>
+
+	<dialog id="lock" class="modal">
+		<div class="modal__head">
+			<h3 id="lock-title"></h3>
+			<button type="button" class="modal__close" id="lock-close" aria-label="Close">✕</button>
+		</div>
+		<div id="lock-summary" class="muted small"></div>
+		<div class="lock__tools">
+			<button type="button" class="button button--small" id="lock-all" data-i18n="lock.all"></button>
+			<button type="button" class="button button--small" id="lock-same" data-i18n="lock.same"></button>
+			<button type="button" class="button button--small" id="lock-none" data-i18n="lock.none"></button>
+		</div>
+		<div id="lock-body" class="picker__list"></div>
+		<label class="check"><input type="checkbox" id="lock-replan" checked> <span data-i18n="lock.replan"></span></label>
+		<div class="modal__actions">
+			<span id="lock-msg" class="muted picker__count"></span>
+			<button type="button" class="button" id="lock-cancel" data-i18n="picker.cancel"></button>
+			<button type="button" class="button button--cancel" id="lock-go" disabled></button>
 		</div>
 	</dialog>
 

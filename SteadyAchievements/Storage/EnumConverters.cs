@@ -22,7 +22,7 @@ internal sealed class StepStateConverter : JsonConverter<StepState> {
 }
 
 internal sealed class HistoryKindConverter : JsonConverter<HistoryKind> {
-	public override HistoryKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => (HistoryKind) EnumText.Read(ref reader, ["Unlocked", "Simulated", "Failed", "Skipped", "Completed"]);
+	public override HistoryKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => (HistoryKind) EnumText.Read(ref reader, ["Unlocked", "Simulated", "Failed", "Skipped", "Completed", "Locked"]);
 
 	public override void Write(Utf8JsonWriter writer, HistoryKind value, JsonSerializerOptions options) {
 		ArgumentNullException.ThrowIfNull(writer);
@@ -31,6 +31,7 @@ internal sealed class HistoryKindConverter : JsonConverter<HistoryKind> {
 			HistoryKind.Failed => "Failed",
 			HistoryKind.Skipped => "Skipped",
 			HistoryKind.Completed => "Completed",
+			HistoryKind.Locked => "Locked",
 			_ => "Unlocked"
 		});
 	}

@@ -77,6 +77,7 @@ public sealed class HistoryDto {
 	public string Game { get; init; } = "";
 	public string Achievement { get; init; } = "";
 	public double Percent { get; init; }
+	public int Count { get; init; }
 }
 
 // Whether an app would get achievements if ASF played it (the idle page and the game picker)
@@ -98,6 +99,10 @@ public sealed class LibraryGameDto {
 	public uint AppId { get; init; }
 	public string Name { get; init; } = "";
 	public long PlaytimeMinutes { get; init; }
+
+	// Steam says the game has stats or achievements
+	public bool HasStats { get; init; }
+
 	public string Capsule { get; init; } = "";
 }
 
@@ -120,5 +125,33 @@ public sealed class AchievementDto {
 	public DateTime? EtaUtc { get; init; }
 	public string Icon { get; init; } = "";
 	public bool Hidden { get; init; }
+
+	// What Steam holds right now, whatever the plan says; UnlockedUtc is Steam's own unlock time
+	public bool Unlocked { get; init; }
+	public DateTime? UnlockedUtc { get; init; }
+
+	// Only the game's servers may change it, so it can be neither unlocked nor locked here
+	public bool Protected { get; init; }
+}
+
+// Achievements of one game to lock again on Steam
+public sealed class LockRequest {
+	public IReadOnlyList<string> ApiNames { get; init; } = [];
+
+	// Rebuild the game's plan afterwards, so the plugin unlocks them again slowly
+	public bool Replan { get; init; } = true;
+}
+
+public sealed class LockResultDto {
+	// Locked now, as read back from Steam
+	public int Locked { get; init; }
+
+	// Asked for, but Steam still reports them unlocked
+	public int StillUnlocked { get; init; }
+
+	// Asked for, but server-only (never touched)
+	public int Protected { get; init; }
+
+	public bool Replanned { get; init; }
 }
 

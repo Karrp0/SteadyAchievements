@@ -126,6 +126,26 @@ public sealed class SteadyController : ArchiController {
 		return Ok(new GenericResponse(true));
 	}
 
+	// Locks the given achievements of a game again on Steam; only in real mode
+	[HttpPost("{botName:required}/Lock/{appId:required}")]
+	[ProducesResponseType<GenericResponse<LockResultDto>>((int) HttpStatusCode.OK)]
+	[ProducesResponseType<GenericResponse>((int) HttpStatusCode.BadRequest)]
+	public async Task<ActionResult<GenericResponse>> Lock(string botName, uint appId, [FromBody] LockRequest? request) {
+		BotWorker? worker = SteadyAchievementsPlugin.GetWorker(botName);
+
+		if (worker == null) {
+			return NotFoundBot(botName);
+		}
+
+		if ((appId == 0) || (request == null) || (request.ApiNames.Count == 0) || (request.ApiNames.Count > BotWorker.MaxLockNames)) {
+			return BadRequest(new GenericResponse(false, $"1-{BotWorker.MaxLockNames} ApiNames"));
+		}
+
+		(LockResultDto? result, string? error) = await worker.Lock(appId, request.ApiNames, request.Replan).ConfigureAwait(false);
+
+		return result == null ? BadRequest(new GenericResponse(false, error ?? "Steam")) : Ok(new GenericResponse<LockResultDto>(result));
+	}
+
 	[HttpPost("{botName:required}/TestDiscord")]
 	[ProducesResponseType<GenericResponse>((int) HttpStatusCode.OK)]
 	public async Task<ActionResult<GenericResponse>> TestDiscord(string botName) {
